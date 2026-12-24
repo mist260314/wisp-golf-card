@@ -56,7 +56,21 @@ function readDimensions(bytes: Buffer): { width: number; height: number } {
   return { width, height };
 }
 
+function verifyChunkLayout(bytes: Buffer): void {
+  // The card only counts if the whole frame arrives: require the
+  // IHDR chunk right after the signature and the IEND trailer at
+  // the very end, so a cut-off copy can never masquerade as the
+  // finished wisp card merely by staying under the byte limit.
+  const ihdr = bytes.subarray(12, 16).toString("ascii");
+  if (ihdr !== "IHDR") fail(`first chunk is ${ihdr}, not IHDR`);
+  const trailer = bytes.subarray(bytes.length - 8, bytes.length - 4);
+  if (trailer.toString("ascii") !== "IEND") {
+    fail("entry.png has no IEND trailer; the card is truncated");
+  }
+}
+
 const picture = readSource();
+verifyChunkLayout(picture);
 const { width, height } = readDimensions(picture);
 
 mkdirSync(OUT_DIR, { recursive: true });
